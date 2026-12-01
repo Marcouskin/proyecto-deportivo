@@ -71,7 +71,7 @@ async function guardarHijos(db, id, op) {
     }
     await db.query(
       'INSERT INTO convocatoria (id_oportunidad, evento, fecha_apertura, fecha_cierre, url_inscripcion) VALUES ($1,$2,$3,$4,$5)',
-      [id, texto(d.evento, 200), fecha(d.fecha_apertura), fecha(d.fecha_cierre), url(d.url_inscripcion)]
+      [id, texto(d.evento, 500), fecha(d.fecha_apertura), fecha(d.fecha_cierre), url(d.url_inscripcion)]
     );
   }
 
@@ -233,5 +233,95 @@ router.get('/historial', async (_req, res) => {
   );
   res.json(rows);
 });
+
+// ----- Resumen para el panel -----
+
+router.get('/resumen', async (_req, res) => {
+  const [totales, porEstado, masGuardadas] = await Promise.all([
+    pool.query(
+      `SELECT (SELECT count(*) FROM oportunidad WHERE activo)::int AS oportunidades,
+              (SELECT count(*) FROM usuario WHERE activo)::int AS usuarios,
+              (SELECT count(*) FROM reporte WHERE estado = 'pendiente')::int AS reportes_pendientes,
+              (SELECT count(*) FROM oportunidad_guardada)::int AS guardados,
+              (SELECT count(*) FROM oportunidad o WHERE o.activo AND NOT EXISTS
+                 (SELECT 1 FROM verificacion v WHERE v.id_oportunidad = o.id_oportunidad))::int AS sin_verificar,
+              (SELECT count(*) FROM oportunidad o WHERE o.activo AND o.tipo = 'actividad' AND NOT EXISTS
+                 (SELECT 1 FROM horario h WHERE h.id_oportunidad = o.id_oportunidad))::int AS sin_horario`
+    ),
+    pool.query(
+      `SELECT tipo, estado_vigencia, count(*)::int AS n FROM oportunidad WHERE activo GROUP BY tipo, estado_vigencia ORDER BY tipo, estado_vigencia`
+    ),
+    pool.query(
+      `SELECT o.id_oportunidad, o.titulo, count(*)::int AS n FROM oportunidad_guardada g
+       JOIN oportunidad o USING (id_oportunidad) WHERE o.activo GROUP BY o.id_oportunidad ORDER BY n DESC, o.titulo LIMIT 5`
+    ),
+  ]);
+  res.json({ ...totales.rows[0], por_estado: porEstado.rows, mas_guardadas: masGuardadas.rows });
+});
+
+// ----- Usuarios y roles -----
+
+router.get('/usuarios', async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT u.id_usuario, u.nombre, u.correo, u.fecha_registro, u.activo, ua.siglas AS unidad,
+            COALESCE(array_agg(r.nombre ORDER BY r.nombre) FILTER (WHERE r.nombre IS NOT NULL), '{}') AS roles
+     FROM usuario u LEFT JOIN unidad_academica ua USING (id_unidad)
+     LEFT JOIN usuario_rol ur USING (id_usuario) LEFT JOIN rol r USING (id_rol)
+     GROUP BY u.id_usuario, ua.siglas ORDER BY u.fecha_registro`
+  );
+  res.json(rows);
+});
+
+// Otorga o retira el rol de administrador, o activa/desactiva la cuenta.
+router.patch('/usuarios/:id', manejar(async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  if (id === req.usuario.id) throw new Invalido('No puedes cambiar tu propio rol ni desactivar tu cuenta.');
+  const existe = await transaccion(async (db) => {
+    const u = await db.query('SELECT correo FROM usuario WHERE id_usuario = $1', [id]);
+    if (!u.rowCount) return false;
+    if (typeof req.body.administrador === 'boolean') {
+      if (req.body.administrador) {
+        await db.query(
+          `INSERT INTO usuario_rol (id_usuario, id_rol) SELECT $1, id_rol FROM rol WHERE nombre = 'administrador' ON CONFLICT DO NOTHING`, [id]);
+      } else {
+        await db.query(
+          `DELETE FROM usuario_rol WHERE id_usuario = $1 AND id_rol = (SELECT id_rol FROM rol WHERE nombre = 'administrador')`, [id]);
+      }
+      await db.query(
+        `INSERT INTO historial_cambio (id_usuario, tabla_afectada, id_registro, accion, detalle) VALUES ($1,'usuario_rol',$2,'actualizar',$3)`,
+        [req.usuario.id, id, `${req.body.administrador ? 'Otorga' : 'Retira'} rol de administrador a ${u.rows[0].correo}`]);
+    }
+    if (typeof req.body.activo === 'boolean') {
+      await db.query('UPDATE usuario SET activo = $1 WHERE id_usuario = $2', [req.body.activo, id]);
+      await db.query(
+        `INSERT INTO historial_cambio (id_usuario, tabla_afectada, id_registro, accion, detalle) VALUES ($1,'usuario',$2,'actualizar',$3)`,
+        [req.usuario.id, id, `${req.body.activo ? 'Reactiva' : 'Desactiva'} la cuenta ${u.rows[0].correo}`]);
+    }
+    return true;
+  });
+  if (!existe) return res.status(404).json({ error: 'Usuario no encontrado.' });
+  res.status(204).end();
+}));
+
+// ----- Sedes -----
+
+router.put('/sedes/:id', manejar(async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  const nombre = texto(req.body.nombre, 200);
+  if (!nombre) throw new Invalido('La sede necesita un nombre.');
+  const lat = numero(req.body.latitud);
+  const lon = numero(req.body.longitud);
+  if ((lat === null) !== (lon === null)) throw new Invalido('Captura latitud y longitud, o deja ambas vacías.');
+  if (lat !== null && (Math.abs(lat) > 90 || Math.abs(lon) > 180)) throw new Invalido('Coordenadas fuera de rango.');
+  const r = await pool.query(
+    'UPDATE sede SET nombre=$1, direccion=$2, latitud=$3, longitud=$4, horario_acceso=$5 WHERE id_sede=$6',
+    [nombre, texto(req.body.direccion, 300), lat, lon, texto(req.body.horario_acceso, 120), id]
+  );
+  if (!r.rowCount) return res.status(404).json({ error: 'Sede no encontrada.' });
+  await pool.query(
+    `INSERT INTO historial_cambio (id_usuario, tabla_afectada, id_registro, accion, detalle) VALUES ($1,'sede',$2,'actualizar',$3)`,
+    [req.usuario.id, id, nombre]);
+  res.status(204).end();
+}));
 
 module.exports = router;

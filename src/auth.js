@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { pool } = require('./db');
 
 let SECRETO = process.env.JWT_SECRET;
 if (!SECRETO) {
@@ -11,11 +12,7 @@ const COOKIE = 'sesion';
 const DURACION_MS = 7 * 24 * 60 * 60 * 1000;
 
 function iniciarSesion(res, usuario) {
-  const token = jwt.sign(
-    { id: usuario.id_usuario, nombre: usuario.nombre, roles: usuario.roles },
-    SECRETO,
-    { expiresIn: '7d' }
-  );
+  const token = jwt.sign({ id: usuario.id_usuario }, SECRETO, { expiresIn: '7d' });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -28,16 +25,26 @@ function cerrarSesion(res) {
   res.clearCookie(COOKIE);
 }
 
-// Adjunta req.usuario si hay una sesión válida; nunca rechaza.
-function sesionOpcional(req, _res, next) {
+// Adjunta req.usuario si hay una sesión válida; nunca rechaza. Los roles y el
+// estado de la cuenta se leen de la base para que un cambio de rol o una baja
+// surtan efecto de inmediato.
+async function sesionOpcional(req, _res, next) {
   const token = req.cookies && req.cookies[COOKIE];
-  if (token) {
-    try {
-      req.usuario = jwt.verify(token, SECRETO);
-    } catch {
-      /* token inválido o vencido: se trata como visitante */
-    }
+  if (!token) return next();
+  let id;
+  try {
+    id = jwt.verify(token, SECRETO).id;
+  } catch {
+    return next(); // token inválido o vencido: se trata como invitado
   }
+  const { rows } = await pool.query(
+    `SELECT u.id_usuario AS id, u.nombre, u.correo, u.id_unidad, u.debe_cambiar_contrasena,
+            COALESCE(array_agg(r.nombre) FILTER (WHERE r.nombre IS NOT NULL), '{}') AS roles
+     FROM usuario u LEFT JOIN usuario_rol ur USING (id_usuario) LEFT JOIN rol r USING (id_rol)
+     WHERE u.id_usuario = $1 AND u.activo GROUP BY u.id_usuario`,
+    [id]
+  );
+  if (rows.length) req.usuario = rows[0];
   next();
 }
 

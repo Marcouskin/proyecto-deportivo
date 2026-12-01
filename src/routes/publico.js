@@ -12,8 +12,8 @@ const hora = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : null);
 
 router.get('/catalogos', async (_req, res) => {
   const [unidades, disciplinas, sedes, organizadores] = await Promise.all([
-    pool.query('SELECT id_unidad, nombre, siglas, zona FROM unidad_academica ORDER BY siglas'),
-    pool.query('SELECT id_disciplina, nombre FROM disciplina WHERE activo ORDER BY nombre'),
+    pool.query(`SELECT id_unidad, nombre, siglas, zona FROM unidad_academica WHERE nivel_educativo = 'Superior' ORDER BY siglas`),
+    pool.query('SELECT id_disciplina, nombre, categoria FROM disciplina WHERE activo ORDER BY nombre'),
     pool.query(
       `SELECT s.id_sede, s.nombre, u.siglas FROM sede s
        JOIN unidad_academica u USING (id_unidad) WHERE s.activo ORDER BY u.siglas, s.nombre`
@@ -62,6 +62,7 @@ router.get('/oportunidades', async (req, res) => {
     hora(q.hasta),
     q.q ? `%${String(q.q).slice(0, 100)}%` : null,
     ['vigente', 'proxima', 'cerrada'].includes(q.estado) ? q.estado : null,
+    q.categoria ? String(q.categoria).slice(0, 60) : null,
   ];
   const { rows } = await pool.query(
     `${SELECT_BASE}
@@ -78,8 +79,51 @@ router.get('/oportunidades', async (req, res) => {
                AND ($6::time IS NULL OR x.hora_fin <= $6)))
        AND ($7::text IS NULL OR o.titulo ILIKE $7 OR o.descripcion ILIKE $7)
        AND ($8::text IS NULL OR o.estado_vigencia = $8)
+       AND ($9::text IS NULL OR EXISTS (SELECT 1 FROM oportunidad_disciplina x JOIN disciplina d USING (id_disciplina)
+             WHERE x.id_oportunidad = o.id_oportunidad AND d.categoria = $9))
      ORDER BY o.destacada DESC, (o.estado_vigencia = 'cerrada'), o.fecha_actualizacion DESC, o.id_oportunidad`,
     params
+  );
+  res.json(rows);
+});
+
+// Cifras generales para la página de inicio.
+router.get('/estadisticas', async (_req, res) => {
+  const [totales, categorias] = await Promise.all([
+    pool.query(
+      `SELECT (SELECT count(*) FROM oportunidad WHERE activo AND tipo = 'actividad')::int AS actividades,
+              (SELECT count(*) FROM oportunidad WHERE activo AND tipo = 'beca')::int AS becas,
+              (SELECT count(*) FROM oportunidad WHERE activo AND tipo = 'convocatoria')::int AS convocatorias,
+              (SELECT count(DISTINCT od.id_disciplina) FROM oportunidad_disciplina od
+                 JOIN oportunidad o USING (id_oportunidad) WHERE o.activo)::int AS disciplinas,
+              (SELECT count(DISTINCT id_sede) FROM horario)::int AS sedes,
+              (SELECT count(*) FROM unidad_academica WHERE nivel_educativo = 'Superior')::int AS unidades,
+              (SELECT count(*) FROM usuario WHERE activo)::int AS usuarios,
+              (SELECT max(fecha) FROM verificacion) AS ultima_verificacion`
+    ),
+    pool.query(
+      `SELECT d.categoria, count(DISTINCT o.id_oportunidad)::int AS oportunidades, count(DISTINCT d.id_disciplina)::int AS disciplinas
+       FROM disciplina d
+       LEFT JOIN oportunidad_disciplina od USING (id_disciplina)
+       LEFT JOIN oportunidad o ON o.id_oportunidad = od.id_oportunidad AND o.activo
+       WHERE d.activo GROUP BY d.categoria ORDER BY oportunidades DESC, d.categoria`
+    ),
+  ]);
+  res.json({ ...totales.rows[0], categorias: categorias.rows });
+});
+
+// Sedes con las disciplinas que albergan (derivadas de los horarios vigentes).
+router.get('/sedes', async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT s.id_sede, s.nombre, s.direccion, s.latitud, s.longitud, s.horario_acceso, u.siglas AS unidad,
+            COALESCE((SELECT json_agg(DISTINCT d.nombre) FROM horario h
+               JOIN oportunidad o ON o.id_oportunidad = h.id_oportunidad AND o.activo
+               JOIN oportunidad_disciplina od ON od.id_oportunidad = o.id_oportunidad
+               JOIN disciplina d USING (id_disciplina) WHERE h.id_sede = s.id_sede), '[]') AS disciplinas,
+            (SELECT count(DISTINCT h.id_oportunidad)::int FROM horario h
+               JOIN oportunidad o ON o.id_oportunidad = h.id_oportunidad AND o.activo WHERE h.id_sede = s.id_sede) AS oportunidades
+     FROM sede s JOIN unidad_academica u USING (id_unidad) WHERE s.activo
+     ORDER BY (s.latitud IS NULL), oportunidades DESC, s.nombre`
   );
   res.json(rows);
 });

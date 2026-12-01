@@ -4,21 +4,33 @@ Prototipo de plataforma web para consultar oportunidades deportivas del IPN
 (actividades, becas y convocatorias), enfocado inicialmente en las unidades
 académicas de Zacatenco.
 
-> Proyecto estudiantil, no es un sitio oficial del IPN. Los datos incluidos en
-> `db/seed.sql` son **de ejemplo** (horarios, cupos y fechas ficticios) y deben
-> sustituirse por información verificada antes de las pruebas con estudiantes.
+> Proyecto estudiantil de ESCOM (Desarrollo de Aplicaciones Web). No es un
+> sitio oficial del IPN.
 
 ## Qué incluye
 
-- Catálogo con filtros por tipo, unidad académica, disciplina, día, franja
-  horaria, vigencia y texto.
-- Detalle de cada oportunidad: horarios y sedes, requisitos, contacto, fuentes,
-  enlace oficial, fecha de actualización y de última verificación.
-- Cuentas de estudiante: registro, inicio de sesión, oportunidades guardadas,
-  reportes de información incorrecta y notificaciones cuando cambia una
-  oportunidad guardada.
-- Panel de administración: alta, edición y baja de oportunidades, verificación,
-  atención de reportes e historial de cambios.
+- **Inicio** con cifras generales, próximos eventos, categorías y destacadas.
+- **Catálogo** con filtros por tipo, unidad académica, categoría, disciplina,
+  día, franja horaria, vigencia y texto.
+- **Detalle** de cada oportunidad: horarios y sedes, requisitos, contacto,
+  fuentes con fecha de consulta y fecha de última verificación.
+- **Sedes** con mapa (Leaflet + OpenStreetMap) y enlace para llegar.
+- **Acceso**: registro solo con correo `@alumno.ipn.mx`, inicio de sesión o
+  consulta como invitado (solo lectura).
+- **Mi cuenta**: oportunidades guardadas, disciplinas preferidas con
+  recomendaciones, notificaciones, datos personales y cambio de contraseña.
+- **Administración**: resumen con indicadores, alta/edición/baja y verificación
+  de oportunidades, reportes, usuarios y roles, sedes e historial de cambios.
+
+## Información cargada
+
+`db/datos.js` contiene información real tomada de los portales oficiales el
+1 de diciembre de 2026: disciplinas, horarios, sedes, enlaces institucionales y
+requisitos de la Dirección de Actividades Deportivas; actividades de ESCOM;
+Beca Deportiva y Beca Deportiva Jacinto Licea; y convocatorias 2026. Solo se
+capturó lo publicado: lo que la fuente no indica (cupos, costos, algunos
+horarios) queda vacío. Las coordenadas del estadio y la alberca son
+aproximadas; la de ESCOM proviene de su página oficial.
 
 ## Tecnología
 
@@ -29,11 +41,11 @@ CONVOCATORIA usa una tabla por subtipo que comparte la llave primaria.
 
 ```
 db/schema.sql        Tablas, llaves y restricciones
-db/seed.sql          Datos de ejemplo
+db/datos.js          Información real de las fuentes oficiales
 scripts/db-reset.js  Crea el esquema, carga los datos y el administrador
 src/server.js        Servidor Express
 src/routes/          API: publico.js, cuenta.js, admin.js
-public/              Interfaz (index.html, css/, js/app.js)
+public/              Interfaz (index.html, css/, js/, fuentes y Leaflet)
 ```
 
 ## Instalación en AlmaLinux (también dentro de WSL)
@@ -97,8 +109,8 @@ npm install
 cp .env.example .env
 ```
 
-Edita `.env` (al menos `JWT_SECRET` y `ADMIN_PASSWORD`) y después crea las
-tablas con los datos de ejemplo. **Este comando borra las tablas existentes:**
+Edita `.env` (al menos `JWT_SECRET`) y después crea las tablas con la
+información real. **Este comando borra las tablas existentes:**
 
 ```bash
 npm run db:reset
@@ -108,9 +120,9 @@ npm run db:reset
 npm start
 ```
 
-Abre <http://localhost:3000> en el navegador de Windows. Para entrar al panel
-de administración usa el correo y la contraseña definidos en `.env`
-(`admin@ejemplo.mx` / `admin1234` si no los cambiaste).
+Abre <http://localhost:3000> en el navegador de Windows. `npm run db:reset`
+imprime el correo del administrador inicial y su contraseña temporal; al
+entrar por primera vez el sistema pide cambiarla.
 
 Durante el desarrollo, `npm run dev` reinicia el servidor al guardar cambios.
 
@@ -118,23 +130,26 @@ Durante el desarrollo, `npm run dev` reinicia el servidor al guardar cambios.
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| GET | `/api/catalogos` | Público |
-| GET | `/api/oportunidades?tipo&unidad&disciplina&dia&desde&hasta&estado&q` | Público |
+| GET | `/api/catalogos`, `/api/estadisticas`, `/api/sedes` | Público |
+| GET | `/api/oportunidades?tipo&unidad&categoria&disciplina&dia&desde&hasta&estado&q` | Público |
 | GET | `/api/oportunidades/:id` | Público |
 | POST | `/api/auth/registro`, `/api/auth/login`, `/api/auth/logout` | Público |
 | GET | `/api/auth/yo` | Público |
+| POST | `/api/auth/contrasena` | Sesión |
+| PUT | `/api/perfil` | Sesión |
+| GET, PUT | `/api/preferencias` | Sesión |
+| GET | `/api/recomendadas` | Sesión |
 | GET, PUT, DELETE | `/api/guardadas`, `/api/guardadas/:id` | Sesión |
 | POST | `/api/oportunidades/:id/reportes` | Sesión |
 | GET, POST | `/api/notificaciones`, `/api/notificaciones/leidas` | Sesión |
+| GET | `/api/admin/resumen`, `/api/admin/historial` | Administrador |
 | GET, POST, PUT, DELETE | `/api/admin/oportunidades[/:id]` | Administrador |
 | POST | `/api/admin/oportunidades/:id/verificaciones` | Administrador |
-| GET, PATCH | `/api/admin/reportes[/:id]` | Administrador |
-| GET | `/api/admin/historial` | Administrador |
+| GET, PATCH | `/api/admin/reportes[/:id]`, `/api/admin/usuarios[/:id]` | Administrador |
+| PUT | `/api/admin/sedes/:id` | Administrador |
 
 ## Pendiente
 
-- Sustituir los datos de ejemplo por información verificada.
-- Las tablas `usuario_disciplina` (preferencias), `sede_disciplina` y las
-  coordenadas de las sedes existen en el esquema pero aún no tienen pantalla.
-- Antes de publicar en internet: HTTPS, límite de intentos de inicio de sesión
-  y recuperación de contraseña.
+- Completar horarios de los clubes de ESCOM y coordenadas de las sedes.
+- Antes de publicar en internet: HTTPS, verificación del correo institucional,
+  límite de intentos de inicio de sesión y recuperación de contraseña.

@@ -3,26 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Deportes Poli · Oportunidades deportivas</title>
+  <title>Deportes Poli · Oportunidades deportivas del IPN</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
-  <header class="barra">
-    <div class="contenedor barra-fila">
-      <a class="marca" href="#/"><span class="marca-punto" aria-hidden="true"></span>Deportes Poli</a>
+  <a class="saltar" href="#vista">Saltar al contenido</a>
+  <div class="cintillo">
+    <div class="contenedor cintillo-fila">
+      <span>Unidad Profesional Adolfo López Mateos · Zacatenco</span>
+      <span>Prototipo estudiantil de ESCOM · sitio no oficial</span>
+    </div>
+  </div>
+  <header class="cabecera">
+    <div class="contenedor cabecera-fila">
+      <a class="marca" href="#/" aria-label="Deportes Poli, inicio">
+        <svg class="escudo" viewBox="0 0 44 50" aria-hidden="true">
+          <path d="M22 1 42 7v19c0 11-8 19-20 23C10 45 2 37 2 26V7z" fill="#6c1d45"/>
+          <path d="M22 5.5 38 10.3V26c0 8.6-6.2 15.200-16 18.700C12.200 41.200 6 34.600 6 26V10.300z" fill="none" stroke="#b38e5d" stroke-width="1.400"/>
+          <text x="22" y="31" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="800" font-size="16" fill="#fff">DP</text>
+        </svg>
+        <span class="marca-texto"><strong>Deportes Poli</strong><small>Oportunidades deportivas del IPN</small></span>
+      </a>
       <nav id="nav" aria-label="Principal"></nav>
     </div>
   </header>
 
-  <main id="vista" class="contenedor" tabindex="-1"></main>
+  <main id="vista" tabindex="-1"></main>
 
   <footer class="pie">
-    <div class="contenedor">
-      Prototipo estudiantil, no es un sitio oficial del IPN. Confirma siempre la información en el enlace oficial de cada oportunidad.
+    <div class="contenedor pie-rejilla">
+      <div>
+        <strong>Deportes Poli</strong>
+        <p>Prototipo académico desarrollado en la Escuela Superior de Cómputo para la unidad de aprendizaje Desarrollo de Aplicaciones Web. No es un sitio oficial del Instituto Politécnico Nacional.</p>
+      </div>
+      <div>
+        <strong>Fuentes oficiales</strong>
+        <ul>
+          <li><a href="https://www.ipn.mx/deportes/" target="_blank" rel="noopener">Dirección de Actividades Deportivas</a></li>
+          <li><a href="https://www.escom.ipn.mx/SSEIS/serviciosestudiantiles/servicios/actsDeportivas.php" target="_blank" rel="noopener">ESCOM · Actividades deportivas</a></li>
+          <li><a href="https://www.ipn.mx/daes/servicios/becas/" target="_blank" rel="noopener">Dirección de Apoyos a Estudiantes · Becas</a></li>
+        </ul>
+      </div>
+      <div>
+        <strong>Importante</strong>
+        <p>Confirma siempre horarios, requisitos y fechas en el enlace oficial de cada oportunidad. Si ves algo desactualizado, repórtalo desde su página.</p>
+      </div>
     </div>
   </footer>
 
   <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+  <script src="/js/cuenta.js"></script>
+  <script src="/js/admin.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

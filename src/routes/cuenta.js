@@ -5,15 +5,7 @@ const { pool, transaccion } = require('../db');
 const { iniciarSesion, cerrarSesion, requiereSesion } = require('../auth');
 
 const router = express.Router();
-const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-async function rolesDe(db, idUsuario) {
-  const { rows } = await db.query(
-    'SELECT r.nombre FROM usuario_rol ur JOIN rol r USING (id_rol) WHERE ur.id_usuario = $1',
-    [idUsuario]
-  );
-  return rows.map((r) => r.nombre);
-}
+const CORREO = /^[a-z0-9._-]+@alumno\.ipn\.mx$/;
 
 router.post('/auth/registro', async (req, res) => {
   const nombre = String(req.body.nombre || '').trim();
@@ -22,7 +14,9 @@ router.post('/auth/registro', async (req, res) => {
   const idUnidad = Number.parseInt(req.body.id_unidad, 10) || null;
 
   if (nombre.length < 2 || nombre.length > 150) return res.status(400).json({ error: 'Escribe tu nombre.' });
-  if (!CORREO.test(correo) || correo.length > 200) return res.status(400).json({ error: 'Correo no válido.' });
+  if (!CORREO.test(correo) || correo.length > 200) {
+    return res.status(400).json({ error: 'Regístrate con tu correo institucional @alumno.ipn.mx.' });
+  }
   if (contrasena.length < 8 || contrasena.length > 72) {
     return res.status(400).json({ error: 'La contraseña debe tener entre 8 y 72 caracteres.' });
   }
@@ -42,7 +36,7 @@ router.post('/auth/registro', async (req, res) => {
       return { ...rows[0], roles: ['estudiante'] };
     });
     iniciarSesion(res, usuario);
-    res.status(201).json({ id: usuario.id_usuario, nombre: usuario.nombre, roles: usuario.roles });
+    res.status(201).json({ ok: true });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'Ya existe una cuenta con ese correo.' });
     if (e.code === '23503') return res.status(400).json({ error: 'Unidad académica no válida.' });
@@ -54,15 +48,14 @@ router.post('/auth/login', async (req, res) => {
   const correo = String(req.body.correo || '').trim().toLowerCase();
   const contrasena = String(req.body.contrasena || '');
   const { rows } = await pool.query(
-    'SELECT id_usuario, nombre, contrasena_hash FROM usuario WHERE correo = $1 AND activo',
+    'SELECT id_usuario, contrasena_hash FROM usuario WHERE correo = $1 AND activo',
     [correo]
   );
   const ok = rows.length && (await bcrypt.compare(contrasena, rows[0].contrasena_hash));
   if (!ok) return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
 
-  const usuario = { ...rows[0], roles: await rolesDe(pool, rows[0].id_usuario) };
-  iniciarSesion(res, usuario);
-  res.json({ id: usuario.id_usuario, nombre: usuario.nombre, roles: usuario.roles });
+  iniciarSesion(res, rows[0]);
+  res.json({ ok: true });
 });
 
 router.post('/auth/logout', (_req, res) => {
@@ -70,10 +63,79 @@ router.post('/auth/logout', (_req, res) => {
   res.status(204).end();
 });
 
-router.get('/auth/yo', (req, res) => {
-  if (!req.usuario) return res.json(null);
-  const { id, nombre, roles } = req.usuario;
-  res.json({ id, nombre, roles });
+router.get('/auth/yo', (req, res) => res.json(req.usuario || null));
+
+router.post('/auth/contrasena', requiereSesion, async (req, res) => {
+  const actual = String(req.body.actual || '');
+  const nueva = String(req.body.nueva || '');
+  if (nueva.length < 8 || nueva.length > 72) {
+    return res.status(400).json({ error: 'La contraseña nueva debe tener entre 8 y 72 caracteres.' });
+  }
+  if (nueva === actual) return res.status(400).json({ error: 'La contraseña nueva debe ser distinta de la actual.' });
+  const { rows } = await pool.query('SELECT contrasena_hash FROM usuario WHERE id_usuario = $1', [req.usuario.id]);
+  if (!(await bcrypt.compare(actual, rows[0].contrasena_hash))) {
+    return res.status(400).json({ error: 'La contraseña actual no coincide.' });
+  }
+  await pool.query('UPDATE usuario SET contrasena_hash = $1, debe_cambiar_contrasena = FALSE WHERE id_usuario = $2', [
+    await bcrypt.hash(nueva, 10),
+    req.usuario.id,
+  ]);
+  res.status(204).end();
+});
+
+// ----- Perfil y preferencias -----
+
+router.put('/perfil', requiereSesion, async (req, res) => {
+  const nombre = String(req.body.nombre || '').trim();
+  if (nombre.length < 2 || nombre.length > 150) return res.status(400).json({ error: 'Escribe tu nombre.' });
+  try {
+    await pool.query('UPDATE usuario SET nombre = $1, id_unidad = $2 WHERE id_usuario = $3', [
+      nombre,
+      Number.parseInt(req.body.id_unidad, 10) || null,
+      req.usuario.id,
+    ]);
+  } catch (e) {
+    if (e.code === '23503') return res.status(400).json({ error: 'Unidad académica no válida.' });
+    throw e;
+  }
+  res.status(204).end();
+});
+
+router.get('/preferencias', requiereSesion, async (req, res) => {
+  const { rows } = await pool.query('SELECT id_disciplina FROM usuario_disciplina WHERE id_usuario = $1', [req.usuario.id]);
+  res.json(rows.map((r) => r.id_disciplina));
+});
+
+router.put('/preferencias', requiereSesion, async (req, res) => {
+  const ids = [...new Set((Array.isArray(req.body.disciplinas) ? req.body.disciplinas : [])
+    .map((x) => Number.parseInt(x, 10)).filter((x) => x > 0))].slice(0, 60);
+  await transaccion(async (db) => {
+    await db.query('DELETE FROM usuario_disciplina WHERE id_usuario = $1', [req.usuario.id]);
+    await db.query(
+      `INSERT INTO usuario_disciplina (id_usuario, id_disciplina)
+       SELECT $1, id_disciplina FROM disciplina WHERE id_disciplina = ANY($2::int[])`,
+      [req.usuario.id, ids]
+    );
+  });
+  res.status(204).end();
+});
+
+// Oportunidades vigentes de las disciplinas preferidas que aplican en la unidad del usuario.
+router.get('/recomendadas', requiereSesion, async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT o.id_oportunidad, o.titulo, o.tipo, o.estado_vigencia, o.destacada
+     FROM oportunidad o
+     JOIN oportunidad_disciplina od USING (id_oportunidad)
+     JOIN usuario_disciplina ud ON ud.id_disciplina = od.id_disciplina AND ud.id_usuario = $1
+     WHERE o.activo AND o.estado_vigencia <> 'cerrada'
+       AND ($2::int IS NULL OR EXISTS (SELECT 1 FROM oportunidad_unidad ou
+             WHERE ou.id_oportunidad = o.id_oportunidad AND ou.id_unidad = $2))
+       AND NOT EXISTS (SELECT 1 FROM oportunidad_guardada g
+             WHERE g.id_oportunidad = o.id_oportunidad AND g.id_usuario = $1)
+     ORDER BY o.destacada DESC, o.titulo LIMIT 12`,
+    [req.usuario.id, req.usuario.id_unidad]
+  );
+  res.json(rows);
 });
 
 // ----- Oportunidades guardadas -----
