@@ -3,6 +3,7 @@
 | Entregable | Archivo |
 | --- | --- |
 | Presentación (21 láminas; las cinco últimas son capturas para dar paso a la demostración) | `Presentacion_Deportes_Poli.pptx` |
+| Guía de apoyo para exponer, con los términos técnicos explicados | `Guion_de_Exposicion.docx` y `.pdf` |
 | Protocolo de investigación (APA 7) | `Protocolo_de_Investigacion.docx` |
 | Estado del arte | `Estado_del_Arte.pdf` |
 | Diseños | carpeta `disenos/` |
