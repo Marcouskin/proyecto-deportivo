@@ -6,7 +6,7 @@
 | Guía de apoyo para exponer, con los términos técnicos explicados | `Guion_de_Exposicion.docx` y `.pdf` |
 | Protocolo de investigación (APA 7) | `Protocolo_de_Investigacion.docx` |
 | Estado del arte | `Estado_del_Arte.pdf` |
-| Diseños | carpeta `disenos/` |
+| Diseños | `Disenos.pdf` (un solo archivo) y carpeta `disenos/` (imágenes sueltas) |
 | Carpeta de la página web | la raíz de este repositorio |
 
 ## Diseños
