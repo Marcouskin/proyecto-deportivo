@@ -96,8 +96,8 @@ function pintarNav() {
     `<a href="#${href}" ${activo ? 'aria-current="page"' : ''}>${texto}${extra}</a>`;
   nav.innerHTML = `
     ${enlace('/', 'Inicio', ruta === '/')}
-    ${enlace('/explorar', 'Explorar', ruta.startsWith('/explorar') || ruta.startsWith('/oportunidad'))}
-    ${enlace('/sedes', 'Sedes', ruta === '/sedes')}
+    ${esAdmin() ? '' : enlace('/explorar', 'Explorar', ruta.startsWith('/explorar') || ruta.startsWith('/oportunidad'))}
+    ${esAdmin() ? '' : enlace('/sedes', 'Sedes', ruta === '/sedes')}
     ${u ? enlace('/cuenta', 'Mi cuenta', ruta.startsWith('/cuenta'), estado.sinLeer ? `<span class="insignia">${estado.sinLeer}</span>` : '') : ''}
     ${esAdmin() ? enlace('/admin', 'Administración', ruta.startsWith('/admin')) : ''}
     ${u ? '<button type="button" data-accion="salir">Salir</button>' : '<a class="nav-entrar" href="#/entrar">Entrar</a>'}`;
@@ -171,7 +171,7 @@ async function vistaInicio() {
         </form>
         <div class="fila">
           <a class="boton claro" href="#/explorar">Explorar todo</a>
-          ${u ? `<a class="enlace-claro" href="#/cuenta">Ir a mi cuenta, ${esc(u.nombre.split(' ')[0])}</a>`
+          ${esAdmin() ? '<a class="enlace-claro" href="#/admin">Ir al panel de administración</a>' : u ? `<a class="enlace-claro" href="#/cuenta">Ir a mi cuenta, ${esc(u.nombre.split(' ')[0])}</a>`
               : '<a class="enlace-claro" href="#/entrar">Crear cuenta con mi correo @alumno.ipn.mx</a>'}
         </div>
       </div>
@@ -330,13 +330,13 @@ async function vistaDetalle(id) {
   };
   vista.innerHTML = `
     <div class="detalle-cabeza"><div class="contenedor">
-      <p class="pequeno"><a href="#/explorar">← Volver a explorar</a></p>
+      <p class="pequeno">${esAdmin() ? '<a href="#/admin/oportunidades">← Volver a administración</a>' : '<a href="#/explorar">← Volver a explorar</a>'}</p>
       ${etiquetasDe(o)}
       <h1 style="margin-top:10px">${esc(o.titulo)}</h1>
       <p class="tenue">${esc(o.organizador)}</p>
       <div class="fila" style="margin-top:14px">
         ${oficial ? `<a class="boton" href="${oficial}" target="_blank" rel="noopener">Ver fuente oficial</a>` : ''}
-        <button class="boton secundario" data-accion="guardar" data-id="${o.id_oportunidad}" data-guardada="${o.guardada}">${o.guardada ? 'Quitar de guardadas' : 'Guardar'}</button>
+        ${esAdmin() ? '' : `<button class="boton secundario" data-accion="guardar" data-id="${o.id_oportunidad}" data-guardada="${o.guardada}">${o.guardada ? 'Quitar de guardadas' : 'Guardar'}</button>`}
         ${esAdmin() ? `<a class="boton secundario" href="#/admin/editar/${o.id_oportunidad}">Editar</a>` : ''}
       </div>
     </div></div>

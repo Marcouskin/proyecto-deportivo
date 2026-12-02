@@ -92,6 +92,41 @@ async function vistaCuenta() {
   const u = estado.usuario;
   if (!u) return void (location.hash = '#/entrar');
   const c = estado.catalogos;
+  const datos = `
+    <div class="seccion-titulo"><h2>Mis datos</h2></div>
+    <form class="panel" id="perfil">
+      <div id="perfil-error"></div>
+      <div class="campos">
+        <div><label for="p-nombre">Nombre completo</label><input id="p-nombre" name="nombre" value="${esc(u.nombre)}" maxlength="150" required></div>
+        <div><label for="p-unidad">Unidad académica</label>
+          <select id="p-unidad" name="id_unidad"><option value="">Sin especificar</option>${opciones(c.unidades, 'id_unidad', 'siglas', u.id_unidad)}</select></div>
+      </div>
+      <div class="fila" style="margin-top:14px"><button class="boton">Guardar datos</button><a class="boton secundario" href="#/cuenta/contrasena">Cambiar contraseña</a></div>
+    </form>`;
+  const encabezado = `
+    <p class="sobretitulo">${esAdmin() ? 'Administrador' : 'Estudiante'}</p>
+    <h1>Hola, ${esc(u.nombre.split(' ')[0])}</h1>
+    <p class="tenue">${esc(u.correo)}</p>`;
+  const alGuardarDatos = () => document.getElementById('perfil').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/perfil', { metodo: 'PUT', cuerpo: Object.fromEntries(new FormData(e.target)) });
+      await cargarSesion();
+      aviso('Datos actualizados.');
+      vistaCuenta();
+    } catch (err) {
+      mostrarError('perfil-error', err.message);
+    }
+  });
+
+  // El administrador gestiona el sistema: su cuenta no guarda oportunidades ni elige disciplinas.
+  if (esAdmin()) {
+    vista.innerHTML = pagina(`${encabezado}
+      <p class="banda info" style="margin-top:16px">Esta cuenta administra la plataforma. <a href="#/admin">Ir al panel de administración</a></p>
+      ${datos}`);
+    return alGuardarDatos();
+  }
+
   const [guardadas, notificaciones, preferidas, recomendadas] = await Promise.all([
     api('/guardadas'), api('/notificaciones'), api('/preferencias'), api('/recomendadas'),
   ]);
@@ -99,9 +134,7 @@ async function vistaCuenta() {
   const mini = (o, extra = '') => `<a class="tarjeta" data-tipo="${o.tipo}" href="#/oportunidad/${o.id_oportunidad}">${etiquetasDe(o)}<h3>${esc(o.titulo)}</h3>${extra}</a>`;
 
   vista.innerHTML = pagina(`
-    <p class="sobretitulo">${u.roles.map((r) => esc(r)).join(' · ')}</p>
-    <h1>Hola, ${esc(u.nombre.split(' ')[0])}</h1>
-    <p class="tenue">${esc(u.correo)}</p>
+    ${encabezado}
 
     <div class="seccion-titulo"><h2>Para ti</h2><span class="tenue pequeno">Según tus disciplinas y tu unidad académica</span></div>
     ${recomendadas.length ? `<div class="rejilla">${recomendadas.map((o) => mini(o)).join('')}</div>`
@@ -125,16 +158,7 @@ async function vistaCuenta() {
       <button class="boton">Guardar disciplinas</button>
     </form>
 
-    <div class="seccion-titulo"><h2>Mis datos</h2></div>
-    <form class="panel" id="perfil">
-      <div id="perfil-error"></div>
-      <div class="campos">
-        <div><label for="p-nombre">Nombre completo</label><input id="p-nombre" name="nombre" value="${esc(u.nombre)}" maxlength="150" required></div>
-        <div><label for="p-unidad">Unidad académica</label>
-          <select id="p-unidad" name="id_unidad"><option value="">Sin especificar</option>${opciones(c.unidades, 'id_unidad', 'siglas', u.id_unidad)}</select></div>
-      </div>
-      <div class="fila" style="margin-top:14px"><button class="boton">Guardar datos</button><a class="boton secundario" href="#/cuenta/contrasena">Cambiar contraseña</a></div>
-    </form>`);
+    ${datos}`);
 
   document.getElementById('preferencias').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -147,17 +171,7 @@ async function vistaCuenta() {
       aviso(err.message);
     }
   });
-  document.getElementById('perfil').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      await api('/perfil', { metodo: 'PUT', cuerpo: Object.fromEntries(new FormData(e.target)) });
-      await cargarSesion();
-      aviso('Datos actualizados.');
-      vistaCuenta();
-    } catch (err) {
-      mostrarError('perfil-error', err.message);
-    }
-  });
+  alGuardarDatos();
 
   if (estado.sinLeer) {
     await api('/notificaciones/leidas', { metodo: 'POST' });
