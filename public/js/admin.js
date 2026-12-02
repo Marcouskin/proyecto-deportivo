@@ -86,7 +86,8 @@ async function adminUsuarios() {
         <td><div class="etiquetas">${u.roles.map((r) => `<span class="etiqueta ${r === 'administrador' ? 'dorada' : 'neutra'}">${esc(r)}</span>`).join('')}</div></td>
         <td>${propio ? '<span class="tenue pequeno">Tu cuenta</span>' : `<div class="fila">
           <button class="boton secundario chico" data-accion="rol" data-id="${u.id_usuario}" data-valor="${!admin}">${admin ? 'Quitar administrador' : 'Hacer administrador'}</button>
-          <button class="boton secundario chico" data-accion="activo" data-id="${u.id_usuario}" data-valor="${!u.activo}">${u.activo ? 'Desactivar' : 'Reactivar'}</button></div>`}</td></tr>`;
+          <button class="boton secundario chico" data-accion="activo" data-id="${u.id_usuario}" data-valor="${!u.activo}">${u.activo ? 'Desactivar' : 'Reactivar'}</button>
+          <button class="boton secundario chico" data-accion="borrar-usuario" data-id="${u.id_usuario}" data-correo="${esc(u.correo)}">Eliminar</button></div>`}</td></tr>`;
     }));
 }
 
@@ -141,6 +142,11 @@ async function accionAdmin(accion, b) {
   } else if (accion === 'reporte') {
     await api(`/admin/reportes/${id}`, { metodo: 'PATCH', cuerpo: { estado: b.dataset.estado } });
     vistaAdmin('reportes');
+  } else if (accion === 'borrar-usuario') {
+    if (!confirm(`¿Eliminar la cuenta ${b.dataset.correo}? Se borran también sus guardadas, disciplinas y reportes.`)) return;
+    await api(`/admin/usuarios/${id}`, { metodo: 'DELETE' });
+    aviso('Cuenta eliminada.');
+    vistaAdmin('usuarios');
   } else if (accion === 'rol' || accion === 'activo') {
     const campo = accion === 'rol' ? 'administrador' : 'activo';
     await api(`/admin/usuarios/${id}`, { metodo: 'PATCH', cuerpo: { [campo]: b.dataset.valor === 'true' } });

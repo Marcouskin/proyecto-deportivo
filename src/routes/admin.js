@@ -303,6 +303,30 @@ router.patch('/usuarios/:id', manejar(async (req, res) => {
   res.status(204).end();
 }));
 
+// Elimina una cuenta de estudiante junto con sus guardadas, preferencias,
+// notificaciones y reportes. No aplica a cuentas con verificaciones o cambios
+// registrados, para no perder la bitácora: esas se desactivan.
+router.delete('/usuarios/:id', manejar(async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  if (id === req.usuario.id) throw new Invalido('No puedes eliminar tu propia cuenta.');
+  const resultado = await transaccion(async (db) => {
+    const u = await db.query('SELECT correo FROM usuario WHERE id_usuario = $1', [id]);
+    if (!u.rowCount) return 'no_existe';
+    const huella = await db.query(
+      `SELECT (SELECT count(*) FROM verificacion WHERE id_usuario = $1) + (SELECT count(*) FROM historial_cambio WHERE id_usuario = $1) AS n`, [id]);
+    if (Number(huella.rows[0].n) > 0) return 'con_bitacora';
+    await db.query('DELETE FROM reporte WHERE id_usuario = $1', [id]);
+    await db.query('DELETE FROM usuario WHERE id_usuario = $1', [id]);
+    await db.query(
+      `INSERT INTO historial_cambio (id_usuario, tabla_afectada, id_registro, accion, detalle) VALUES ($1,'usuario',$2,'eliminar',$3)`,
+      [req.usuario.id, id, `Elimina la cuenta ${u.rows[0].correo}`]);
+    return 'ok';
+  });
+  if (resultado === 'no_existe') return res.status(404).json({ error: 'Usuario no encontrado.' });
+  if (resultado === 'con_bitacora') throw new Invalido('Esta cuenta tiene verificaciones o cambios registrados; desactívala en lugar de eliminarla.');
+  res.status(204).end();
+}));
+
 // ----- Sedes -----
 
 router.put('/sedes/:id', manejar(async (req, res) => {

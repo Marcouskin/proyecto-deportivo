@@ -7,9 +7,8 @@ const bcrypt = require('bcryptjs');
 const { pool, transaccion } = require('../src/db');
 const D = require('../db/datos');
 
-// Cuentas iniciales. Las contraseñas son temporales: el sistema obliga a
-// cambiarlas en el primer inicio de sesión.
-const CLAVE_TEMPORAL = process.env.CLAVE_TEMPORAL || 'temp4now';
+// Cuentas iniciales del prototipo, con contraseña fija para las demostraciones.
+const CLAVE_INICIAL = process.env.CLAVE_INICIAL || 'temp4now';
 const ADMIN = { nombre: 'Administrador Deportes Poli', correo: 'admin@deportespoli.mx', unidad: null, roles: ['estudiante', 'administrador'] };
 const ESTUDIANTE = { nombre: 'Marcos Daniel Sánchez Martínez', correo: 'msanchezm1905@alumno.ipn.mx', unidad: 'ESCOM', roles: ['estudiante'] };
 
@@ -45,11 +44,11 @@ async function main() {
       ]);
     }
 
-    const hash = await bcrypt.hash(CLAVE_TEMPORAL, 10);
+    const hash = await bcrypt.hash(CLAVE_INICIAL, 10);
     const cuenta = async (c) => {
       const u = await uno(
         `INSERT INTO usuario (nombre, correo, contrasena_hash, id_unidad, debe_cambiar_contrasena)
-         VALUES ($1,$2,$3,$4,TRUE) RETURNING id_usuario`,
+         VALUES ($1,$2,$3,$4,FALSE) RETURNING id_usuario`,
         [c.nombre, c.correo, hash, c.unidad ? ids.unidad[c.unidad] : null]);
       await db.query(
         `INSERT INTO usuario_rol (id_usuario, id_rol) SELECT $1, id_rol FROM rol WHERE nombre = ANY($2::text[])`,
@@ -189,7 +188,7 @@ async function main() {
   console.log('Base de datos lista:', rows.map((r) => `${r.n} ${r.tipo}`).join(', '));
   console.log(`Administrador: ${ADMIN.correo}`);
   console.log(`Estudiante:    ${ESTUDIANTE.correo}`);
-  console.log(`Contraseña temporal de ambas: ${CLAVE_TEMPORAL} (se pedirá cambiarla al entrar)`);
+  console.log(`Contraseña de ambas: ${CLAVE_INICIAL}`);
 }
 
 main()
