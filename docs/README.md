@@ -2,7 +2,7 @@
 
 | Entregable | Archivo |
 | --- | --- |
-| Presentación (15 min) | `Presentacion_Deportes_Poli.pptx` |
+| Presentación (21 láminas; las cinco últimas son capturas para dar paso a la demostración) | `Presentacion_Deportes_Poli.pptx` |
 | Protocolo de investigación (APA 7) | `Protocolo_de_Investigacion.docx` |
 | Estado del arte | `Estado_del_Arte.pdf` |
 | Diseños | carpeta `disenos/` |
@@ -16,8 +16,7 @@
 - `disenos/04-mapa-navegacion.png`: pantallas y permisos por tipo de usuario.
 - `disenos/pantallas/`: capturas de la aplicación.
 
-## Pendiente antes de presentar
+## Encuesta
 
-- Integrar los resultados de la encuesta y de la prueba de tareas en la sección
-  8.2 del protocolo y en la lámina 11 de la presentación (recuadros amarillos).
-- Volver a tomar la captura de «Sedes» con conexión a internet para que se vea el mapa.
+Respondieron 24 estudiantes de ESCOM. Los resultados están en la sección 8.2
+del protocolo y en las láminas 8 a 10 de la presentación.
