@@ -33,6 +33,7 @@ const SELECT_BASE = `
   SELECT o.id_oportunidad, o.titulo, o.descripcion, o.tipo, o.estado_vigencia,
          o.url_oficial, o.destacada, o.fecha_publicacion, o.fecha_actualizacion,
          o.id_organizador, org.nombre AS organizador,
+         (SELECT c.evento FROM convocatoria c WHERE c.id_oportunidad = o.id_oportunidad) AS evento,
          (SELECT max(v.fecha) FROM verificacion v
            WHERE v.id_oportunidad = o.id_oportunidad AND v.resultado = 'vigente') AS ultima_verificacion,
          COALESCE((SELECT json_agg(json_build_object('id_unidad', u.id_unidad, 'siglas', u.siglas) ORDER BY u.siglas)

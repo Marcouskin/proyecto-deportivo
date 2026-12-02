@@ -167,10 +167,10 @@ async function main() {
     for (const c of D.convocatorias) {
       await oportunidad({
         organizador: orgDad, tipo: 'convocatoria', titulo: c.titulo, estado: c.estado, destacada: c.destacada,
-        descripcion: `Convocatoria publicada por la Dirección de Actividades Deportivas. ${c.evento}. Las bases, categorías y fechas de inscripción están en el documento oficial (PDF).`,
-        url: D.PDF_CONV(c.pdf), unidades: D.TODAS, disciplinas: c.d, detalle: { evento: c.evento },
-        requisitos: ['Los que establece la convocatoria oficial (PDF)'],
-        fuentes: [['IPN. DAD. Convocatorias deportivas 2026', D.URL_CONV], [`Convocatoria: ${c.titulo}`, D.PDF_CONV(c.pdf), 'convocatoria']],
+        descripcion: c.desc || `Convocatoria publicada por la Dirección de Actividades Deportivas. ${c.evento}. Las bases, categorías y fechas de inscripción están en el documento oficial (PDF).`,
+        url: c.url || D.PDF_CONV(c.pdf), unidades: D.TODAS, disciplinas: c.d, detalle: { evento: c.evento },
+        requisitos: c.requisitos || ['Los que establece la convocatoria oficial (PDF)'],
+        fuentes: c.fuentes || [['IPN. DAD. Convocatorias deportivas 2026', D.URL_CONV], [`Convocatoria: ${c.titulo}`, D.PDF_CONV(c.pdf), 'convocatoria']],
       });
     }
 

@@ -192,7 +192,7 @@ async function vistaInicio() {
       <ul class="agenda">${proximas.slice(0, 5).map((o) => `<li>
         <a href="#/oportunidad/${o.id_oportunidad}">${esc(o.titulo)}</a>
         <span class="etiquetas">${o.disciplinas.map((d) => `<span class="etiqueta neutra">${esc(d.nombre)}</span>`).join('')}</span>
-        <span class="tenue pequeno" style="grid-column:1/-1">${esc((o.descripcion.match(/DAD\)?\. |Deportivas\. /) ? o.descripcion.split(/Deportivas\. /)[1] || '' : '').split('. Las bases')[0])}</span>
+        <span class="tenue pequeno" style="grid-column:1/-1">${esc(o.evento || '')}</span>
       </li>`).join('')}</ul>` : ''}
 
       <div class="seccion-titulo"><h2>Explora por categoría</h2><span class="tenue pequeno">Clasificación de la Dirección de Actividades Deportivas</span></div>
