@@ -7,14 +7,11 @@ const bcrypt = require('bcryptjs');
 const { pool, transaccion } = require('../src/db');
 const D = require('../db/datos');
 
-// Administrador inicial. La contraseña es temporal: el sistema obliga a
-// cambiarla en el primer inicio de sesión.
-const ADMIN = {
-  nombre: process.env.ADMIN_NOMBRE || 'Marcos Daniel Sánchez Martínez',
-  correo: (process.env.ADMIN_CORREO || 'msanchezm1905@alumno.ipn.mx').toLowerCase(),
-  clave: process.env.ADMIN_PASSWORD || 'Cambiar.2026',
-  unidad: 'ESCOM',
-};
+// Cuentas iniciales. Las contraseñas son temporales: el sistema obliga a
+// cambiarlas en el primer inicio de sesión.
+const CLAVE_TEMPORAL = process.env.CLAVE_TEMPORAL || 'temp4now';
+const ADMIN = { nombre: 'Administrador Deportes Poli', correo: 'admin@deportespoli.mx', unidad: null, roles: ['estudiante', 'administrador'] };
+const ESTUDIANTE = { nombre: 'Marcos Daniel Sánchez Martínez', correo: 'msanchezm1905@alumno.ipn.mx', unidad: 'ESCOM', roles: ['estudiante'] };
 
 async function main() {
   await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
@@ -48,11 +45,19 @@ async function main() {
       ]);
     }
 
-    const admin = await uno(
-      `INSERT INTO usuario (nombre, correo, contrasena_hash, id_unidad, debe_cambiar_contrasena)
-       VALUES ($1,$2,$3,$4,TRUE) RETURNING id_usuario`,
-      [ADMIN.nombre, ADMIN.correo, await bcrypt.hash(ADMIN.clave, 10), ids.unidad[ADMIN.unidad]]);
-    await db.query(`INSERT INTO usuario_rol (id_usuario, id_rol) SELECT $1, id_rol FROM rol`, [admin.id_usuario]);
+    const hash = await bcrypt.hash(CLAVE_TEMPORAL, 10);
+    const cuenta = async (c) => {
+      const u = await uno(
+        `INSERT INTO usuario (nombre, correo, contrasena_hash, id_unidad, debe_cambiar_contrasena)
+         VALUES ($1,$2,$3,$4,TRUE) RETURNING id_usuario`,
+        [c.nombre, c.correo, hash, c.unidad ? ids.unidad[c.unidad] : null]);
+      await db.query(
+        `INSERT INTO usuario_rol (id_usuario, id_rol) SELECT $1, id_rol FROM rol WHERE nombre = ANY($2::text[])`,
+        [u.id_usuario, c.roles]);
+      return u;
+    };
+    const admin = await cuenta(ADMIN);
+    await cuenta(ESTUDIANTE);
 
     const organizador = async (nombre, tipo, contactos) => {
       if (ids.organizador[nombre]) return ids.organizador[nombre];
@@ -183,7 +188,8 @@ async function main() {
   const { rows } = await pool.query(`SELECT tipo, count(*)::int AS n FROM oportunidad GROUP BY tipo ORDER BY tipo`);
   console.log('Base de datos lista:', rows.map((r) => `${r.n} ${r.tipo}`).join(', '));
   console.log(`Administrador: ${ADMIN.correo}`);
-  console.log(`Contraseña temporal: ${ADMIN.clave} (se pedirá cambiarla al entrar)`);
+  console.log(`Estudiante:    ${ESTUDIANTE.correo}`);
+  console.log(`Contraseña temporal de ambas: ${CLAVE_TEMPORAL} (se pedirá cambiarla al entrar)`);
 }
 
 main()

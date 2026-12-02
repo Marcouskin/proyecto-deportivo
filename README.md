@@ -121,8 +121,10 @@ npm start
 ```
 
 Abre <http://localhost:3000> en el navegador de Windows. `npm run db:reset`
-imprime el correo del administrador inicial y su contraseña temporal; al
-entrar por primera vez el sistema pide cambiarla.
+crea dos cuentas e imprime sus correos y la contraseña temporal: una de
+administrador y una de estudiante. Al entrar por primera vez el sistema pide
+cambiarla. El registro público solo acepta correos `@alumno.ipn.mx`; el rol de
+administrador se otorga desde el panel.
 
 Durante el desarrollo, `npm run dev` reinicia el servidor al guardar cambios.
 
